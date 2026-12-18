@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>芙莉蓮與費倫的魔導書探索之旅 - 2D 橫向卷軸冒險</title>
+
+<!-- PWA 核心設定 -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#141923" />
+
+<!-- iOS 全螢幕與圖示支援 -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="魔導書探索" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #141923;
+    overflow: hidden;
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #game-wrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 1280px;
+    max-height: 720px;
+    background: #1e2836;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+  #hud {
+    position: absolute;
+    top: 12px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .hud-panel {
+    background: rgba(20, 27, 38, 0.85);
+    border: 2px solid #d4af37;
+    border-radius: 10px;
+    padding: 8px 14px;
+    color: #f4f1ea;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  .hud-title {
+    font-size: 14px;
+    color: #f6d365;
+    font-weight: bold;
+    margin-bottom: 4px;
+  }
+  .hud-sub {
+    font-size: 13px;
+    color: #dbe4ee;
+  }
+  .hud-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .grimoire-slots {
+    display: flex;
+    gap: 6px;
+  }
+  .slot {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 2px solid #6c7a89;
+    background: rgba(15, 20, 28, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    transition: all 0.25s ease;
+  }
+  .slot.collected {
+    border-color: #f6d365;
+    background: rgba(212, 175, 55, 0.28);
+    box-shadow: 0 0 10px rgba(246, 211, 101, 0.7);
+    transform: scale(1.08);
+  }
+  .char-badge {
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    border: 1px solid #94a3b8;
+    background: #273549;
+    color: #f8fafc;
+  }
+  .char-badge.fern {
+    border-color: #c084fc;
+    background: #3b2354;
+    color: #f3e8ff;
+  }
+  .hud-controls {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .btn-ui {
+    background: rgba(24, 33, 47, 0.92);
+    color: #fff;
+    border: 2px solid #9aa8b8;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-ui:hover {
+    background: #334663;
+    border-color: #f6d365;
+  }
+  .btn-ui:active {
+    transform: scale(0.95);
+  }
+  #touch-controls {
+    position: absolute;
+    bottom: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 15;
+  }
+  .touch-group {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .t-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: rgba(25, 34, 48, 0.68);
+    border: 2px solid rgba(246, 211, 101, 0.75);
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+  }
+  .t-btn.active {
+    background: rgba(212, 175, 55, 0.55);
+    transform: scale(0.93);
+  }
+  .t-btn-sm {
+    width: 48px;
+    height: 48px;
+    font-size: 12px;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(12, 17, 25, 0.85);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 30;
+    color: #f8f6f0;
+    text-align: center;
+    padding: 24px;
+  }
+  .overlay.hidden {
+    display: none;
+  }
+  .card-box {
+    max-width: 600px;
+    background: linear-gradient(180deg, #1f2a3a 0%, #161e2b 100%);
+    border: 3px solid #d4af37;
+    border-radius: 16px;
+    padding: 26px 30px;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.75);
+  }
+  .card-box h1 {
+    font-size: 26px;
+    color: #f6d365;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+  }
+  .card-box p {
+    font-size: 14px;
+    line-height: 1.65;
+    color: #dbe4ee;
+    margin-bottom: 14px;
+  }
+  .char-intro {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+    text-align: left;
+    font-size: 13px;
+  }
+  .char-card {
+    background: rgba(15, 22, 33, 0.75);
+    border: 1px solid #64748b;
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .char-card strong {
+    color: #f6d365;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .char-card.fern-card strong {
+    color: #d8b4fe;
+  }
+  .key-guide {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    background: rgba(0,0,0,0.28);
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 18px;
+    font-size: 13px;
+    text-align: left;
+  }
+  .key-badge {
+    display: inline-block;
+    background: #33435a;
+    border: 1px solid #8ea2bd;
+    border-radius: 4px;
+    padding: 1px 6px;
+    color: #f6d365;
+    font-weight: bold;
+    margin-right: 4px;
+  }
+  .btn-start {
+    background: linear-gradient(135deg, #f6d365 0%, #d4af37 100%);
+    color: #1a1f29;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 32px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(212, 175, 55, 0.45);
+    transition: transform 0.15s;
+  }
+  .btn-start:hover {
+    transform: translateY(-2px);
+  }
+  @media (min-width: 960px) {
+    #touch-controls {
+      opacity: 0.45;
+      transition: opacity 0.2s;
+    }
+    #touch-controls:hover {
+      opacity: 0.95;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+  <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+  <div id="hud">
+    <div class="hud-panel">
+      <div class="hud-title" id="area-label">第一區：森林安全練習場</div>
+      <div class="hud-sub" id="objective-label">已收集古代魔導書：0 / 3 本</div>
+      <div class="hud-row">
+        <div class="grimoire-slots">
+          <div class="slot" id="slot-0" title="第一本魔導書">📖</div>
+          <div class="slot" id="slot-1" title="第二本魔導書">📖</div>
+          <div class="slot" id="slot-2" title="第三本魔導書">📖</div>
+        </div>
+        <div class="char-badge" id="char-badge">操作中：芙莉蓮</div>
+        <div class="char-badge" id="shield-badge" style="display:none; border-color:#f97316; color:#fed7aa;">🪓 修塔爾克護盾</div>
+      </div>
+    </div>
+    <div class="hud-controls">
+      <button class="btn-ui" id="btn-switch">🔄 切換角色 (C)</button>
+      <button class="btn-ui" id="btn-mute">🔊 音效：開</button>
+      <button class="btn-ui" id="btn-restart">↻ 重新開始</button>
+    </div>
+  </div>
+
+  <div id="touch-controls">
+    <div class="touch-group">
+      <div class="t-btn" data-key="ArrowLeft">◀</div>
+      <div class="t-btn" data-key="ArrowRight">▶</div>
+    </div>
+    <div class="touch-group">
+      <div class="t-btn t-btn-sm" data-key="KeyC">C 切換</div>
+      <div class="t-btn t-btn-sm" data-key="KeyE">E 互動</div>
+      <div class="t-btn t-btn-sm" data-key="KeyX">X 滑鏟</div>
+      <div class="t-btn t-btn-sm" data-key="KeyZ">Z 魔法</div>
+      <div class="t-btn" data-key="Space">跳躍</div>
+    </div>
+  </div>
+
+  <div class="overlay" id="start-screen">
+    <div class="card-box">
+      <h1>✨ 芙莉蓮與費倫的魔導書探索之旅</h1>
+      <p>
+        師徒二人踏入古老的森林遺跡，尋找記載民間魔法的<strong>三本古代魔導書</strong>。<br>
+        現在可隨時按 <strong>C 鍵</strong>在<strong>芙莉蓮</strong>與<strong>費倫</strong>之間切換，並與林間的<strong>修塔爾克</strong>互動！
+      </p>
+      <div class="char-intro">
+        <div class="char-card">
+          <strong>🧙‍♀️ 芙莉蓮（Frieren）</strong>
+          高威力佐爾特拉克，看到可疑寶箱時會忍不住打開而被咬住。
+        </div>
+        <div class="char-card fern-card">
+          <strong>🔮 費倫（Fern）</strong>
+          速射型佐爾特拉克（冷卻極快），對寶箱怪保持冷靜絕不上當。
+        </div>
+      </div>
+      <div class="key-guide">
+        <div><span class="key-badge">← / →</span> 左右移動</div>
+        <div><span class="key-badge">空白鍵</span> 跳躍 / 空中二連跳</div>
+        <div><span class="key-badge">Z</span> 一般攻擊魔法（擊破木靶）</div>
+        <div><span class="key-badge">X</span> 地面滑鏟（鑽過矮牆）</div>
+        <div><span class="key-badge">C</span> 切換操作角色（芙莉蓮／費倫）</div>
+        <div><span class="key-badge">E</span> 對話 / 開寶箱 / 啟動傳送陣</div>
+      </div>
+      <button class="btn-start" id="btn-play">踏上旅程</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="win-screen">
+    <div class="card-box">
+      <h1>🎉 遺跡封印解除！</h1>
+      <p id="win-stats">
+        師徒二人成功集齊了 3 本古代魔導書，啟動了通往北方高原的魔法傳送陣！
+      </p>
+      <button class="btn-start" id="btn-play-again">再次挑戰</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+
+  class SoundEngine {
+    constructor() { this.ctx = null; this.muted = false; }
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    }
+    playTone(freq, endFreq, duration, type = 'square', vol = 0.12) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+    jump(isDouble = false) {
+      if (isDouble) this.playTone(420, 880, 0.16, 'sine', 0.15);
+      else this.playTone(240, 520, 0.14, 'square', 0.1);
+    }
+    shoot(isFern = false) {
+      if (isFern) this.playTone(920, 340, 0.12, 'sawtooth', 0.1);
+      else this.playTone(760, 220, 0.18, 'sawtooth', 0.11);
+    }
+    switchChar() {
+      this.playTone(520, 780, 0.12, 'sine', 0.14);
+      setTimeout(() => this.playTone(780, 1040, 0.14, 'triangle', 0.13), 65);
+    }
+    hitTarget() {
+      this.playTone(300, 90, 0.15, 'square', 0.16);
+      setTimeout(() => this.playTone(580, 920, 0.12, 'triangle', 0.14), 40);
+    }
+    slide() { this.playTone(180, 75, 0.22, 'triangle', 0.14); }
+    collect() {
+      this.playTone(523.25, 523.25, 0.1, 'triangle', 0.15);
+      setTimeout(() => this.playTone(659.25, 659.25, 0.1, 'triangle', 0.15), 80);
+      setTimeout(() => this.playTone(1046.5, 1046.5, 0.25, 'triangle', 0.16), 160);
+    }
+    checkpoint() {
+      this.playTone(440, 660, 0.14, 'sine', 0.13);
+      setTimeout(() => this.playTone(660, 880, 0.2, 'sine', 0.13), 100);
+    }
+    mimic() {
+      this.playTone(190, 95, 0.25, 'sawtooth', 0.16);
+      setTimeout(() => this.playTone(160, 80, 0.28, 'square', 0.14), 140);
+    }
+    win() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+        setTimeout(() => this.playTone(n, n, 0.22, 'triangle', 0.16), i * 110);
+      });
+    }
+  }
+  const sfx = new SoundEngine();
+
+  const keys = {};
+  const justPressed = {};
+  function setKey(code, isDown) {
+    if (isDown && !keys[code]) justPressed[code] = true;
+    keys[code] = isDown;
+  }
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
+    setKey(e.code, true);
+  });
+  window.addEventListener('keyup', (e) => setKey(e.code, false));
+
+  const activeTouches = new Map();
+  const touchButtons = document.querySelectorAll('.t-btn');
+  function syncTouchButtons() {
+    const pressedKeys = new Set(activeTouches.values());
+    touchButtons.forEach((btn) => {
+      const k = btn.dataset.key;
+      const shouldBeDown = pressedKeys.has(k);
+      if (shouldBeDown !== !!keys[k]) setKey(k, shouldBeDown);
+      btn.classList.toggle('active', shouldBeDown);
+    });
+  }
+  function getButtonAtPoint(x, y) {
+    const el = document.elementFromPoint(x, y);
+    return el ? el.closest('.t-btn') : null;
+  }
+  const touchLayer = document.getElementById('touch-controls');
+  touchLayer.addEventListener('touchstart', (e) => {
+    e.preventDefault(); sfx.init();
+    for (const t of e.changedTouches) {
+      const btn = getButtonAtPoint(t.clientX, t.clientY);
+      if (btn) activeTouches.set(t.identifier, btn.dataset.key);
+    }
+    syncTouchButtons();
+  }, { passive: false });
+  touchLayer.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const btn = getButtonAtPoint(t.clientX, t.clientY);
+      if (btn) activeTouches.set(t.identifier, btn.dataset.key);
+      else activeTouches.delete(t.identifier);
+    }
+    syncTouchButtons();
+  }, { passive: false });
+  const endTouch = (e) => {
+    e.preventDefault();
+    for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+    syncTouchButtons();
+  };
+  touchLayer.addEventListener('touchend', endTouch, { passive: false });
+  touchLayer.addEventListener('touchcancel', endTouch, { passive: false });
+  touchButtons.forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); sfx.init(); setKey(btn.dataset.key, true); btn.classList.add('active'); });
+    btn.addEventListener('mouseup', () => { setKey(btn.dataset.key, false); btn.classList.remove('active'); });
+    btn.addEventListener('mouseleave', () => { setKey(btn.dataset.key, false); btn.classList.remove('active'); });
+  });
+
+  let particles = [], floatingTexts = [], projectiles = [];
+  function spawnParticles(x, y, color, count = 10, speed = 3, life = 24, size = 4) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (0.3 + Math.random() * 0.7) * speed;
+      particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 0.5, color, life, maxLife: life, size: size * (0.6 + Math.random() * 0.6) });
+    }
+  }
+  function spawnDoubleJumpRing(x, y, ringColor = '#8cf6ff') {
+    particles.push({ type: 'ring', x, y, radius: 6, maxRadius: 34, color: ringColor, life: 20, maxLife: 20 });
+    spawnParticles(x, y, ringColor, 14, 2.8, 22, 4);
+  }
+  function addFloatingText(x, y, text, color = '#ffe57f') {
+    floatingTexts.push({ x, y, text, color, life: 85, maxLife: 85 });
+  }
+
+  const LEVEL_WIDTH = 5600, LEVEL_HEIGHT = 540, GRAVITY = 0.58;
+  const ZONES = [
+    { startX: 0,    name: '第一區：森林安全練習場' },
+    { startX: 1400, name: '第二區：古老遺跡高台（修塔爾克駐守）' },
+    { startX: 2700, name: '第三區：林間木靶與寶箱' },
+    { startX: 4100, name: '第四區：奧瑞歐爾封印祭壇' }
+  ];
+
+  let platforms = [], targets = [], grimoires = [], checkpoints = [], chests = [], starkNPC = null, portal = null;
+  function buildLevel() {
+    platforms = [
+      { x: 0,    y: 440, w: 1350, h: 100, type: 'grass' },
+      { x: 560,  y: 260, w: 130,  h: 146, type: 'ruin' },
+      { x: 860,  y: 350, w: 140,  h: 22,  type: 'wood' },
+      { x: 1050, y: 270, w: 160,  h: 22,  type: 'wood' },
+      { x: 1460, y: 440, w: 320,  h: 100, type: 'grass' },
+      { x: 1870, y: 390, w: 150,  h: 22,  type: 'wood' },
+      { x: 2110, y: 320, w: 160,  h: 22,  type: 'wood' },
+      { x: 2350, y: 240, w: 210,  h: 24,  type: 'ruin' },
+      { x: 2330, y: 440, w: 340,  h: 100, type: 'grass' },
+      { x: 2780, y: 440, w: 1220, h: 100, type: 'grass' },
+      { x: 3060, y: 240, w: 180,  h: 166, type: 'ruin' },
+      { x: 3240, y: 240, w: 220,  h: 24,  type: 'ruin' },
+      { x: 3460, y: 240, w: 30,   h: 200, type: 'ruin' },
+      { x: 3600, y: 345, w: 150,  h: 22,  type: 'wood' },
+      { x: 3820, y: 270, w: 180,  h: 22,  type: 'wood' },
+      { x: 4120, y: 440, w: 360,  h: 100, type: 'grass' },
+      { x: 4570, y: 370, w: 180,  h: 22,  type: 'wood' },
+      { x: 4840, y: 310, w: 180,  h: 22,  type: 'wood' },
+      { x: 5080, y: 440, w: 520,  h: 100, type: 'ruin' }
+    ];
+    targets = [
+      { id: 't0', x: 430,  y: 372, w: 34, h: 68, broken: false, label: '練習木靶' },
+      { id: 't1', x: 1660, y: 365, w: 34, h: 68, broken: false, unlocksGate: 'g1', label: '封印木靶' },
+      { id: 't2', x: 4650, y: 302, w: 34, h: 68, broken: false, unlocksGate: 'g2', label: '結界木靶 I' },
+      { id: 't3', x: 4920, y: 242, w: 34, h: 68, broken: false, unlocksGate: 'g3', label: '結界木靶 II' }
+    ];
+    targets.gates = [
+      { id: 'g1', x: 1755, y: 280, w: 22, h: 160, open: false, color: '#a855f7' },
+      { id: 'g2', x: 5085, y: 260, w: 22, h: 180, open: false, color: '#ec4899' },
+      { id: 'g3', x: 5115, y: 260, w: 22, h: 180, open: false, color: '#3b82f6' }
+    ];
+    grimoires = [
+      { id: 0, x: 2440, y: 185, collected: false, title: '《讓田地開出花朵的魔法》' },
+      { id: 1, x: 3340, y: 385, collected: false, title: '《將酸葡萄變甜的魔法》' },
+      { id: 2, x: 3900, y: 215, collected: false, title: '《消除衣服污漬的魔法》' }
+    ];
+    checkpoints = [
+      { x: 140,  y: 376, activated: true,  label: '起點燈火' },
+      { x: 1510, y: 376, activated: false, label: '檢查點 1：遺跡入口' },
+      { x: 2840, y: 376, activated: false, label: '檢查點 2：林間密道' },
+      { x: 4180, y: 376, activated: false, label: '檢查點 3：祭壇前哨' }
+    ];
+    starkNPC = { x: 1585, y: 386, w: 34, h: 54, talked: false };
+    chests = [
+      { x: 2560, y: 404, w: 44, h: 36, opened: false, frierenMsg: '好黑好可怕！！（99% 機率是寶箱怪）', fernMsg: '費倫：芙莉蓮大人，這明顯是寶箱怪，我才不會打開。' },
+      { x: 3880, y: 404, w: 44, h: 36, opened: false, frierenMsg: '果然又是寶箱怪…！快掙脫！', fernMsg: '費倫：已經說過很多次了，別再靠近可疑的寶箱。' }
+    ];
+    portal = { x: 5380, y: 320, w: 76, h: 120, activated: false };
+  }
+
+  const player = {
+    character: 'frieren', x: 120, y: 360, w: 32, h: 52, standH: 52, slideH: 28,
+    vx: 0, vy: 0, facing: 1, onGround: false, jumpsLeft: 2, slideTimer: 0, slideCooldown: 0,
+    attackTimer: 0, attackCooldown: 0, mimicStunTimer: 0, hasStarkShield: false,
+    animFrame: 0, trail: [], spawnX: 120, spawnY: 360
+  };
+  let cameraX = 0, gameState = 'start', startTime = 0, elapsedSec = 0;
+
+  function switchCharacter() {
+    if (gameState !== 'playing' || player.mimicStunTimer > 0) return;
+    player.character = player.character === 'frieren' ? 'fern' : 'frieren';
+    sfx.switchChar();
+    const isFern = player.character === 'fern';
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, isFern ? '#c084fc' : '#67e8f9', 22, 3.6, 26, 5);
+    addFloatingText(player.x + 16, player.y - 16, isFern ? '切換為：費倫（速射魔法使）' : '切換為：芙莉蓮（千年精靈使）', isFern ? '#e9d5ff' : '#a5f3fc');
+    updateHUD();
+  }
+
+  function resetGame(skipStartScreen = true) {
+    buildLevel();
+    Object.assign(player, {
+      character: 'frieren', x: 120, y: 360, h: player.standH, vx: 0, vy: 0, facing: 1,
+      onGround: false, jumpsLeft: 2, slideTimer: 0, slideCooldown: 0, attackTimer: 0,
+      attackCooldown: 0, mimicStunTimer: 0, hasStarkShield: false, trail: [], spawnX: 120, spawnY: 360
+    });
+    cameraX = 0; particles = []; floatingTexts = []; projectiles = [];
+    startTime = performance.now(); elapsedSec = 0;
+    updateHUD();
+    document.getElementById('win-screen').classList.add('hidden');
+    if (skipStartScreen) { document.getElementById('start-screen').classList.add('hidden'); gameState = 'playing'; }
+    else { document.getElementById('start-screen').classList.remove('hidden'); gameState = 'start'; }
+  }
+
+  function respawnAtCheckpoint() {
+    player.x = player.spawnX; player.y = player.spawnY; player.h = player.standH;
+    player.vx = 0; player.vy = 0; player.slideTimer = 0; player.jumpsLeft = 2;
+    sfx.checkpoint();
+    spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#93c5fd', 18, 3.2, 28, 5);
+    addFloatingText(player.x + 16, player.y - 12, '已返回檢查點（進度保留）', '#93c5fd');
+  }
+
+  function updateHUD() {
+    const count = grimoires.filter((g) => g.collected).length;
+    grimoires.forEach((g, idx) => document.getElementById(`slot-${idx}`).classList.toggle('collected', g.collected));
+    document.getElementById('objective-label').textContent = count < 3 ? `已收集古代魔導書：${count} / 3 本` : '✨ 魔導書已集齊！前往終點傳送陣按 E 解除封印！';
+    const badge = document.getElementById('char-badge');
+    if (player.character === 'fern') { badge.textContent = '操作中：費倫（速射型）'; badge.classList.add('fern'); }
+    else { badge.textContent = '操作中：芙莉蓮'; badge.classList.remove('fern'); }
+    document.getElementById('shield-badge').style.display = player.hasStarkShield ? 'block' : 'none';
+  }
+
+  function rectOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+  function getSolidObstacles() {
+    const solids = [...platforms];
+    if (targets.gates) for (const g of targets.gates) if (!g.open) solids.push(g);
+    return solids;
+  }
+  function canStandUp() {
+    const testBox = { x: player.x, y: player.y - (player.standH - player.slideH), w: player.w, h: player.standH };
+    for (const s of getSolidObstacles()) if (rectOverlap(testBox, s)) return false;
+    return true;
+  }
+
+  function update() {
+    if (gameState !== 'playing') { for (const k in justPressed) delete justPressed[k]; return; }
+    elapsedSec = Math.floor((performance.now() - startTime) / 1000);
+    let currentZone = ZONES[0];
+    for (const z of ZONES) if (player.x >= z.startX) currentZone = z;
+    document.getElementById('area-label').textContent = currentZone.name;
+
+    if (justPressed['KeyC']) switchCharacter();
+    if (player.mimicStunTimer > 0) {
+      player.mimicStunTimer--;
+      if (player.mimicStunTimer % 8 === 0) spawnParticles(player.x + 16, player.y + 10, '#f87171', 4, 2, 16, 4);
+    }
+
+    if (player.slideCooldown > 0) player.slideCooldown--;
+    if (player.slideTimer > 0) {
+      player.slideTimer--;
+      if (player.slideTimer % 2 === 0) {
+        spawnParticles(player.x + (player.facing === 1 ? 4 : player.w - 4), player.y + player.h - 2, '#d6cfc2', 2, 1.5, 16, 4);
+        player.trail.push({ x: player.x, y: player.y, w: player.w, h: player.h, facing: player.facing, character: player.character, life: 10 });
+      }
+      if (player.slideTimer === 0) {
+        if (canStandUp()) { player.y -= (player.standH - player.slideH); player.h = player.standH; }
+        else player.slideTimer = 4;
+      }
+    }
+    if (justPressed['KeyX'] && player.onGround && player.slideTimer === 0 && player.slideCooldown === 0 && player.mimicStunTimer === 0) {
+      player.slideTimer = 22; player.slideCooldown = 28;
+      player.y += (player.standH - player.slideH); player.h = player.slideH;
+      player.vx = player.facing * 7.6; sfx.slide();
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#e5dec9', 8, 2.5, 18, 4);
+    }
+
+    const moveLeft = keys['ArrowLeft'] || keys['KeyA'];
+    const moveRight = keys['ArrowRight'] || keys['KeyD'];
+    if (player.slideTimer === 0 && player.mimicStunTimer === 0) {
+      const maxSpeed = player.character === 'fern' ? 4.5 : 4.3;
+      if (moveLeft && !moveRight) { player.vx = -maxSpeed; player.facing = -1; }
+      else if (moveRight && !moveLeft) { player.vx = maxSpeed; player.facing = 1; }
+      else { player.vx *= 0.72; if (Math.abs(player.vx) < 0.15) player.vx = 0; }
+    }
+
+    if ((justPressed['Space'] || justPressed['ArrowUp']) && player.mimicStunTimer === 0) {
+      if (player.onGround) {
+        if (player.slideTimer > 0 && canStandUp()) {
+          player.slideTimer = 0; player.y -= (player.standH - player.slideH); player.h = player.standH;
+        }
+        if (player.slideTimer === 0) {
+          player.vy = -11.4; player.onGround = false; player.jumpsLeft = 1; sfx.jump(false);
+          spawnParticles(player.x + player.w / 2, player.y + player.h, '#e2e8f0', 6, 2, 16, 3);
+        }
+      } else if (player.jumpsLeft > 0) {
+        player.vy = -10.6; player.jumpsLeft = 0; sfx.jump(true);
+        spawnDoubleJumpRing(player.x + player.w / 2, player.y + player.h, player.character === 'fern' ? '#d8b4fe' : '#8cf6ff');
+      }
+    }
+
+    if (player.attackCooldown > 0) player.attackCooldown--;
+    if (player.attackTimer > 0) player.attackTimer--;
+    if (justPressed['KeyZ'] && player.attackCooldown === 0 && player.mimicStunTimer === 0) {
+      const isFern = player.character === 'fern';
+      player.attackTimer = isFern ? 9 : 14; player.attackCooldown = isFern ? 9 : 18;
+      sfx.shoot(isFern);
+      projectiles.push({
+        x: player.facing === 1 ? player.x + player.w + 8 : player.x - 16,
+        y: player.y + player.h * 0.42, w: isFern ? 26 : 22, h: isFern ? 7 : 9,
+        vx: player.facing * (isFern ? 13.5 : 11.5), color: isFern ? '#e879f9' : '#c084fc', life: 36
+      });
+    }
+
+    if (justPressed['KeyE']) {
+      if (starkNPC) {
+        const sDist = Math.hypot((player.x + player.w / 2) - (starkNPC.x + starkNPC.w / 2), (player.y + player.h / 2) - (starkNPC.y + starkNPC.h / 2));
+        if (sDist < 75) {
+          starkNPC.talked = true; player.hasStarkShield = true; updateHUD(); sfx.checkpoint();
+          spawnParticles(starkNPC.x + 17, starkNPC.y + 20, '#f97316', 20, 3.2, 26, 5);
+          addFloatingText(starkNPC.x + 17, starkNPC.y - 24, player.character === 'fern' ? '修塔爾克：費倫別生氣了，我來掩護你們！' : '修塔爾克：交給我吧！獲得深淵救援護盾！', '#fdba74');
+        }
+      }
+      for (const c of chests) {
+        const dist = Math.hypot((player.x + player.w / 2) - (c.x + c.w / 2), (player.y + player.h / 2) - (c.y + c.h / 2));
+        if (dist < 68 && !c.opened) {
+          if (player.character === 'fern') { sfx.checkpoint(); addFloatingText(c.x + 20, c.y - 24, c.fernMsg, '#e9d5ff'); }
+          else { c.opened = true; c.mimicTimer = 95; player.mimicStunTimer = 55; sfx.mimic(); addFloatingText(c.x + 20, c.y - 24, c.frierenMsg, '#f87171'); spawnParticles(c.x + 22, c.y + 10, '#ef4444', 16, 3.5, 24, 5); }
+        }
+      }
+      const pDist = Math.hypot((player.x + player.w / 2) - (portal.x + portal.w / 2), (player.y + player.h / 2) - (portal.y + portal.h / 2));
+      if (pDist < 85) {
+        const count = grimoires.filter((g) => g.collected).length;
+        if (count >= 3) {
+          portal.activated = true; sfx.win();
+          spawnParticles(portal.x + portal.w / 2, portal.y + portal.h / 2, '#f6d365', 45, 5, 45, 6);
+          setTimeout(() => {
+            gameState = 'win';
+            document.getElementById('win-stats').innerHTML = `芙莉蓮與費倫成功集齊了 <strong>3 / 3 本古代魔導書</strong>，並啟動了奧瑞歐爾傳送陣！<br>通關耗時：<strong>${elapsedSec} 秒</strong>`;
+            document.getElementById('win-screen').classList.remove('hidden');
+          }, 450);
+        } else { sfx.mimic(); addFloatingText(portal.x + 38, portal.y - 16, `封印尚未解除！還缺少 ${3 - count} 本魔導書`, '#fca5a5'); }
+      }
+    }
+
+    const solids = getSolidObstacles();
+    player.x += player.vx;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.w > LEVEL_WIDTH) player.x = LEVEL_WIDTH - player.w;
+    for (const s of solids) {
+      if (rectOverlap(player, s)) {
+        if (player.vx > 0) player.x = s.x - player.w;
+        else if (player.vx < 0) player.x = s.x + s.w;
+        player.vx = 0;
+      }
+    }
+    player.vy += GRAVITY;
+    if (player.vy > 14) player.vy = 14;
+    player.y += player.vy; player.onGround = false;
+    for (const s of solids) {
+      if (rectOverlap(player, s)) {
+        if (player.vy > 0) { player.y = s.y - player.h; player.vy = 0; player.onGround = true; player.jumpsLeft = 2; }
+        else if (player.vy < 0) { player.y = s.y + s.h; player.vy = 0; }
+      }
+    }
+
+    if (player.y > LEVEL_HEIGHT + 40) {
+      if (player.hasStarkShield) {
+        player.hasStarkShield = false; player.y = 220; player.vy = -12; player.jumpsLeft = 2; updateHUD(); sfx.jump(true);
+        spawnParticles(player.x + 16, player.y + 30, '#f97316', 26, 4.2, 30, 5);
+        addFloatingText(player.x + 16, player.y - 14, '修塔爾克護盾發動！高空救援！', '#fdba74');
+      } else respawnAtCheckpoint();
+    }
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i]; p.x += p.vx; p.life--; let hit = false;
+      for (const t of targets) {
+        if (!t.broken && rectOverlap(p, t)) {
+          t.broken = true; hit = true; sfx.hitTarget();
+          spawnParticles(t.x + t.w / 2, t.y + t.h / 2, '#fbbf24', 22, 4.5, 26, 5);
+          spawnParticles(t.x + t.w / 2, t.y + t.h / 2, '#f97316', 14, 3.2, 20, 4);
+          addFloatingText(t.x + 16, t.y - 12, '命中木靶！機關啟動', '#fbbf24');
+          if (t.unlocksGate && targets.gates) {
+            const gate = targets.gates.find((g) => g.id === t.unlocksGate);
+            if (gate) { gate.open = true; spawnParticles(gate.x + gate.w / 2, gate.y + gate.h / 2, gate.color, 24, 3.5, 30, 5); }
+          }
+          break;
+        }
+      }
+      if (!hit) for (const s of solids) if (rectOverlap(p, s)) { hit = true; break; }
+      if (hit || p.life <= 0) projectiles.splice(i, 1);
+    }
+
+    for (const g of grimoires) {
+      if (!g.collected && rectOverlap(player, { x: g.x - 16, y: g.y - 16, w: 32, h: 32 })) {
+        g.collected = true; sfx.collect(); updateHUD();
+        spawnParticles(g.x, g.y, '#f6d365', 26, 4, 32, 5);
+        addFloatingText(g.x, g.y - 20, `獲得 ${g.title}！`, '#f6d365');
+      }
+    }
+    for (const cp of checkpoints) {
+      if (!cp.activated && Math.abs((player.x + player.w / 2) - cp.x) < 36 && Math.abs((player.y + player.h) - (cp.y + 64)) < 60) {
+        cp.activated = true; player.spawnX = cp.x - 12; player.spawnY = cp.y + 64 - player.standH; sfx.checkpoint();
+        spawnParticles(cp.x, cp.y + 12, '#60a5fa', 20, 3, 28, 4);
+        addFloatingText(cp.x, cp.y - 14, `${cp.label} 已記錄`, '#60a5fa');
+      }
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i]; pt.life--;
+      if (pt.type === 'ring') pt.radius += (pt.maxRadius - pt.radius) * 0.22;
+      else { pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.08; }
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = player.trail.length - 1; i >= 0; i--) { player.trail[i].life--; if (player.trail[i].life <= 0) player.trail.splice(i, 1); }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) { floatingTexts[i].y -= 0.45; floatingTexts[i].life--; if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1); }
+    for (const c of chests) if (c.mimicTimer > 0) c.mimicTimer--;
+
+    player.animFrame = (Math.abs(player.vx) > 0.3 && player.onGround) ? player.animFrame + 0.2 : 0;
+    const clampedCamX = Math.max(0, Math.min(LEVEL_WIDTH - W, player.x + player.w / 2 - W * 0.38));
+    cameraX += (clampedCamX - cameraX) * 0.14;
+    for (const k in justPressed) delete justPressed[k];
+  }
+
+  function drawBackground() {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, '#74b9ff'); skyGrad.addColorStop(0.55, '#a8e6cf'); skyGrad.addColorStop(1, '#dcedc1');
+    ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H);
+    const p1 = -(cameraX * 0.15) % 960;
+    for (let offset = p1 - 960; offset < W + 960; offset += 960) {
+      ctx.fillStyle = '#84a59d'; ctx.beginPath(); ctx.moveTo(offset, 420); ctx.lineTo(offset + 220, 210); ctx.lineTo(offset + 460, 360); ctx.lineTo(offset + 700, 180); ctx.lineTo(offset + 960, 420); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#6b8e87'; ctx.fillRect(offset + 270, 150, 46, 140); ctx.fillRect(offset + 264, 140, 12, 14); ctx.fillRect(offset + 287, 140, 12, 14); ctx.fillRect(offset + 310, 140, 12, 14);
+    }
+    const p2 = -(cameraX * 0.38) % 640;
+    for (let offset = p2 - 640; offset < W + 640; offset += 640) {
+      ctx.fillStyle = '#5c4738'; ctx.fillRect(offset + 90, 140, 36, 320); ctx.fillRect(offset + 390, 120, 44, 340);
+      ctx.fillStyle = '#52796f'; ctx.beginPath(); ctx.arc(offset + 108, 130, 82, 0, Math.PI * 2); ctx.arc(offset + 412, 110, 96, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e07a5f'; ctx.beginPath(); ctx.arc(offset + 165, 150, 44, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function drawPlatforms() {
+    for (const s of platforms) {
+      if (s.x + s.w < cameraX - 50 || s.x > cameraX + W + 50) continue;
+      if (s.type === 'grass') {
+        ctx.fillStyle = '#5c4033'; ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.fillStyle = '#4a7c59'; ctx.fillRect(s.x, s.y, s.w, 16);
+        ctx.fillStyle = '#68b0ab'; ctx.fillRect(s.x, s.y, s.w, 5);
+        ctx.fillStyle = '#fefae0'; for (let fx = s.x + 24; fx < s.x + s.w - 20; fx += 64) ctx.fillRect(fx, s.y - 3, 4, 3);
+      } else if (s.type === 'wood') {
+        ctx.fillStyle = '#8d5b4c'; ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 2; ctx.strokeRect(s.x, s.y, s.w, s.h);
+      } else if (s.type === 'ruin') {
+        ctx.fillStyle = '#7f8c8d'; ctx.fillRect(s.x, s.y, s.w, s.h);
+        ctx.strokeStyle = '#4a5568'; ctx.lineWidth = 2; ctx.strokeRect(s.x, s.y, s.w, s.h);
+        ctx.fillStyle = '#95a5a6'; ctx.fillRect(s.x + 6, s.y + 6, s.w - 12, 6);
+      }
+    }
+    if (targets.gates) for (const g of targets.gates) if (!g.open) {
+      ctx.fillStyle = g.color; ctx.globalAlpha = 0.78; ctx.fillRect(g.x, g.y, g.w, g.h);
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(g.x, g.y, g.w, g.h);
+    }
+  }
+
+  function drawStarkNPC() {
+    if (!starkNPC) return;
+    ctx.save(); ctx.translate(starkNPC.x + starkNPC.w / 2, starkNPC.y + starkNPC.h);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(-8, -14, 7, 14); ctx.fillRect(2, -14, 7, 14);
+    ctx.fillStyle = '#b91c1c'; ctx.fillRect(-12, -36, 24, 23);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(-5, -35, 10, 20);
+    ctx.fillStyle = '#fde6d8'; ctx.fillRect(-8, -50, 16, 14);
+    ctx.fillStyle = '#dc2626'; ctx.fillRect(-9, -53, 18, 7);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(-9, -48, 4, 8);
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-12, -10); ctx.lineTo(14, -48); ctx.stroke();
+    ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(14, -46, 9, -0.5, 1.8); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(starkNPC.talked ? '修塔爾克（已支援）' : '修塔爾克 [按 E 對話]', 0, -60);
+    ctx.restore();
+  }
+
+  function drawWorldObjects(time) {
+    for (const cp of checkpoints) {
+      ctx.fillStyle = '#4a5568'; ctx.fillRect(cp.x - 4, cp.y + 16, 8, 48);
+      ctx.fillStyle = cp.activated ? '#60a5fa' : '#94a3b8'; ctx.beginPath(); ctx.arc(cp.x, cp.y + 10, 10, 0, Math.PI * 2); ctx.fill();
+      if (cp.activated) { ctx.fillStyle = 'rgba(96, 165, 250, 0.32)'; ctx.beginPath(); ctx.arc(cp.x, cp.y + 10, 18 + Math.sin(time * 0.006) * 3, 0, Math.PI * 2); ctx.fill(); }
+    }
+    for (const t of targets) {
+      if (t.broken) { ctx.fillStyle = '#6d4c41'; ctx.fillRect(t.x + 8, t.y + t.h - 14, 18, 14); continue; }
+      ctx.fillStyle = '#6d4c41'; ctx.fillRect(t.x + 13, t.y + 24, 8, t.h - 24);
+      const cx = t.x + t.w / 2, cy = t.y + 22;
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+    }
+    for (const g of grimoires) {
+      if (g.collected) continue;
+      const bobY = g.y + Math.sin(time * 0.005 + g.id) * 6;
+      ctx.fillStyle = 'rgba(246, 211, 101, 0.35)'; ctx.beginPath(); ctx.arc(g.x, bobY, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3b2f63'; ctx.fillRect(g.x - 12, bobY - 14, 24, 28);
+      ctx.strokeStyle = '#f6d365'; ctx.lineWidth = 2; ctx.strokeRect(g.x - 12, bobY - 14, 24, 28);
+      ctx.fillStyle = '#fef3c7'; ctx.fillRect(g.x + 8, bobY - 12, 3, 24);
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(g.x - 3, bobY - 3, 6, 6);
+    }
+    for (const c of chests) {
+      ctx.fillStyle = '#8b5a2b'; ctx.fillRect(c.x, c.y + 12, c.w, c.h - 12);
+      ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2; ctx.strokeRect(c.x, c.y + 12, c.w, c.h - 12);
+      if (!c.opened) {
+        ctx.fillStyle = '#a0522d'; ctx.fillRect(c.x - 2, c.y, c.w + 4, 14); ctx.strokeRect(c.x - 2, c.y, c.w + 4, 14);
+        ctx.fillStyle = '#f6d365'; ctx.fillRect(c.x + c.w / 2 - 4, c.y + 10, 8, 8);
+      } else {
+        ctx.fillStyle = '#7f1d1d'; ctx.fillRect(c.x, c.y + 2, c.w, 14);
+        ctx.fillStyle = '#fff'; for (let tx = c.x + 4; tx < c.x + c.w - 4; tx += 8) { ctx.fillRect(tx, c.y + 2, 4, 5); ctx.fillRect(tx, c.y + 11, 4, 5); }
+        ctx.fillStyle = '#a0522d'; ctx.fillRect(c.x - 2, c.y - 10, c.w + 4, 12);
+      }
+    }
+    drawStarkNPC();
+    const count = grimoires.filter((g) => g.collected).length;
+    const ready = count >= 3;
+    ctx.strokeStyle = ready ? '#f6d365' : '#64748b'; ctx.lineWidth = 4; ctx.strokeRect(portal.x, portal.y, portal.w, portal.h);
+    const pGrad = ctx.createLinearGradient(portal.x, portal.y, portal.x, portal.y + portal.h);
+    if (ready) { pGrad.addColorStop(0, 'rgba(96, 165, 250, 0.85)'); pGrad.addColorStop(1, 'rgba(246, 211, 101, 0.85)'); }
+    else { pGrad.addColorStop(0, 'rgba(51, 65, 85, 0.65)'); pGrad.addColorStop(1, 'rgba(30, 41, 59, 0.85)'); }
+    ctx.fillStyle = pGrad; ctx.fillRect(portal.x + 4, portal.y + 4, portal.w - 8, portal.h - 8);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(ready ? '按 [E] 啟動傳送陣' : `封印中 (${count}/3)`, portal.x + portal.w / 2, portal.y - 12);
+  }
+
+  function drawCharacterSprite(charType, x, y, w, h, facing, isSliding, isAttacking, walkPhase, alpha = 1) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x + w / 2, y + h); ctx.scale(facing, 1);
+    const isFern = charType === 'fern';
+    if (isSliding) {
+      ctx.rotate(-0.22);
+      if (isFern) {
+        ctx.fillStyle = '#7e22ce'; ctx.fillRect(-28, -24, 22, 10);
+        ctx.fillStyle = '#1e1b2e'; ctx.fillRect(-14, -22, 26, 14);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-6, -21, 10, 12);
+      } else {
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-26, -24, 18, 7); ctx.fillRect(-24, -18, 16, 6);
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-14, -22, 26, 14);
+        ctx.fillStyle = '#d4af37'; ctx.fillRect(-14, -22, 26, 3);
+      }
+      ctx.fillStyle = isFern ? '#312e81' : '#7f1d1d'; ctx.fillRect(8, -10, 14, 7);
+      ctx.fillStyle = '#fde6d8'; ctx.fillRect(-4, -28, 14, 12);
+      ctx.fillStyle = isFern ? '#6b21a8' : '#e2e8f0'; ctx.fillRect(-6, -30, 16, 6);
+      ctx.strokeStyle = isFern ? '#4c1d95' : '#78350f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-18, -10); ctx.lineTo(18, -18); ctx.stroke();
+      ctx.fillStyle = isFern ? '#c084fc' : '#ef4444'; ctx.beginPath(); ctx.arc(20, -19, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore(); return;
+    }
+    const legSwing = Math.sin(walkPhase) * 5;
+    if (isFern) {
+      ctx.fillStyle = '#6b21a8'; ctx.fillRect(-15, -46, 14, 34);
+      ctx.fillStyle = '#1e1b4b'; ctx.fillRect(-8 + legSwing, -13, 7, 13); ctx.fillRect(2 - legSwing, -13, 7, 13);
+      ctx.fillStyle = '#18181b'; ctx.fillRect(-12, -35, 24, 24);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-5, -35, 10, 23);
+      ctx.fillStyle = '#fde6d8'; ctx.fillRect(-8, -49, 16, 14);
+      ctx.fillStyle = '#7e22ce'; ctx.fillRect(-9, -51, 18, 7); ctx.fillRect(-11, -47, 5, 22);
+      ctx.fillStyle = '#38bdf8'; ctx.fillRect(-12, -49, 5, 4);
+      ctx.fillStyle = '#9333ea'; ctx.fillRect(2, -44, 3, 3);
+      ctx.save(); ctx.translate(8, isAttacking ? -26 : -22); ctx.rotate(isAttacking ? Math.PI / 2 - 0.15 : 0.35);
+      ctx.fillStyle = '#3b0764'; ctx.fillRect(-2, -24, 4, 42);
+      ctx.strokeStyle = '#e9d5ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -27, 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#c084fc'; ctx.beginPath(); ctx.arc(0, -27, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-8 + legSwing, -14, 7, 14); ctx.fillRect(2 - legSwing, -14, 7, 14);
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(-11, -34, 22, 21);
+      ctx.fillStyle = '#1e293b'; ctx.fillRect(-5, -33, 10, 18);
+      ctx.fillStyle = '#d4af37'; ctx.fillRect(-11, -34, 22, 3); ctx.fillRect(-11, -15, 22, 2);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(-16, -45, 7, 22);
+      ctx.fillStyle = '#fde6d8'; ctx.fillRect(-8, -48, 16, 14);
+      ctx.beginPath(); ctx.moveTo(-7, -42); ctx.lineTo(-16, -40); ctx.lineTo(-7, -38); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(-9, -37, 2, 4);
+      ctx.fillStyle = '#f1f5f9'; ctx.fillRect(-9, -50, 18, 6); ctx.fillRect(-11, -46, 5, 16);
+      ctx.fillStyle = '#10b981'; ctx.fillRect(2, -43, 3, 3);
+      ctx.save(); ctx.translate(8, isAttacking ? -26 : -22); ctx.rotate(isAttacking ? Math.PI / 2 - 0.15 : 0.35);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-2, -24, 4, 42);
+      ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(0, -27, 7, -Math.PI * 0.8, Math.PI * 0.8); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, -27, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function render(time) {
+    ctx.clearRect(0, 0, W, H); drawBackground();
+    ctx.save(); ctx.translate(-Math.floor(cameraX), 0);
+    drawPlatforms(); drawWorldObjects(time);
+    for (const tr of player.trail) drawCharacterSprite(tr.character, tr.x, tr.y, tr.w, tr.h, tr.facing, true, false, 0, (tr.life / 10) * 0.45);
+    drawCharacterSprite(player.character, player.x, player.y, player.w, player.h, player.facing, player.slideTimer > 0, player.attackTimer > 0, player.animFrame, 1);
+    for (const p of projectiles) {
+      ctx.fillStyle = p.color || '#c084fc'; ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
+    }
+    for (const pt of particles) {
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.save(); ctx.globalAlpha = alpha;
+      if (pt.type === 'ring') { ctx.strokeStyle = pt.color; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(pt.x, pt.y, pt.radius, pt.radius * 0.35, 0, 0, Math.PI * 2); ctx.stroke(); }
+      else { ctx.fillStyle = pt.color; ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size); }
+      ctx.restore();
+    }
+    for (const ft of floatingTexts) {
+      ctx.save(); ctx.globalAlpha = Math.min(1, ft.life / 20); ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#0f172a'; ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color; ctx.fillText(ft.text, ft.x, ft.y); ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function loop(time) { update(); render(time); requestAnimationFrame(loop); }
+
+  document.getElementById('btn-play').addEventListener('click', () => { sfx.init(); resetGame(true); });
+  document.getElementById('btn-play-again').addEventListener('click', () => { sfx.init(); resetGame(true); });
+  document.getElementById('btn-restart').addEventListener('click', () => { sfx.init(); resetGame(true); });
+  document.getElementById('btn-switch').addEventListener('click', () => { sfx.init(); switchCharacter(); });
+  const btnMute = document.getElementById('btn-mute');
+  btnMute.addEventListener('click', () => { sfx.muted = !sfx.muted; btnMute.textContent = sfx.muted ? '🔇 音效：關' : '🔊 音效：開'; });
+
+  resetGame(false);
+  requestAnimationFrame(loop);
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => console.log('PWA Service Worker 已就緒'))
+        .catch((err) => console.error('PWA 註冊失敗:', err));
+    });
+  }
+})();
+</script>
+</body>
+</html>

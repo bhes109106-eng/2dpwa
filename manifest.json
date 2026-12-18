@@ -1,0 +1,22 @@
+{
+  "name": "芙莉蓮與費倫的魔導書探索之旅",
+  "short_name": "魔導書探索",
+  "description": "2D 橫向卷軸冒險遊戲 - 尋找三本古代魔導書",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#141923",
+  "theme_color": "#141923",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
